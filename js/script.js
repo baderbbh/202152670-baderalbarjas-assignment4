@@ -1,5 +1,4 @@
 
-
 /* ---------- Theme toggle ---------- */
 
 const themeToggle = document.getElementById("theme-toggle");
@@ -15,7 +14,6 @@ function updateThemeButton(isDarkMode) {
     "aria-label",
     isDarkMode ? "Switch to light mode" : "Switch to dark mode"
   );
-
 }
 
 // Read the saved theme if browser storage is available.
@@ -46,8 +44,6 @@ if (themeToggle) {
     }
   });
 }
-
-
 
 
 /* ---------- Contact form ---------- */
@@ -91,7 +87,6 @@ contactForm.addEventListener("submit", function (event) {
     );
   });
 
-  // Check the fields using browser validation.
   if (!contactForm.reportValidity()) {
     return;
   }
@@ -100,7 +95,6 @@ contactForm.addEventListener("submit", function (event) {
     "Your details passed validation. This demo does not send messages. " +
     "Please use the email link above to contact me.";
 });
-
 
 
 /* ---------- Project details ---------- */
@@ -133,8 +127,9 @@ const githubRetry = document.getElementById("github-retry");
 const githubContainer = document.getElementById("github-repositories");
 const githubLanguage = document.getElementById("github-language");
 const githubSort = document.getElementById("github-sort");
+const githubSearch = document.getElementById("github-search");
 
-// Store repositories for filtering and sorting.
+// Store repositories for searching, filtering, and sorting.
 let githubRepositories = [];
 
 function renderRepositories(repositories) {
@@ -179,7 +174,6 @@ function renderRepositories(repositories) {
 function populateLanguageFilter() {
   const previousLanguage = githubLanguage.value;
 
-  // Collect unique languages from the fetched repositories.
   const languages = [
     ...new Set(
       githubRepositories.map(function (repository) {
@@ -190,29 +184,37 @@ function populateLanguageFilter() {
     return a.localeCompare(b);
   });
 
-  // Rebuild the options whenever repository data is refreshed.
   githubLanguage.replaceChildren(new Option("All languages", ""));
 
   languages.forEach(function (language) {
     githubLanguage.add(new Option(language, language));
   });
 
-  // Keep the user's selection if that language still exists.
   if (languages.includes(previousLanguage)) {
     githubLanguage.value = previousLanguage;
   }
 }
 
 
-/* ---------- Repository filtering and sorting ---------- */
+/* ---------- Repository search, filtering, and sorting ---------- */
 
 function applyRepositoryControls() {
   const selectedLanguage = githubLanguage.value;
+  const searchTerm = githubSearch.value.trim().toLowerCase();
 
+  // Search names and descriptions and apply the language filter.
   const visibleRepositories = githubRepositories.filter(function (repository) {
     const language = repository.language || "Not specified";
 
-    return selectedLanguage === "" || language === selectedLanguage;
+    const searchableText =
+      `${repository.name} ${repository.description || ""}`.toLowerCase();
+
+    const matchesLanguage =
+      selectedLanguage === "" || language === selectedLanguage;
+
+    const matchesSearch = searchableText.includes(searchTerm);
+
+    return matchesLanguage && matchesSearch;
   });
 
   visibleRepositories.sort(function (a, b) {
@@ -240,7 +242,8 @@ function applyRepositoryControls() {
   if (githubRepositories.length === 0) {
     githubStatus.textContent = "No public repositories found.";
   } else if (visibleRepositories.length === 0) {
-    githubStatus.textContent = "No repositories match this language.";
+    githubStatus.textContent =
+      "No repositories match your search and language filter.";
   } else {
     githubStatus.textContent =
       `Showing ${visibleRepositories.length} of ${githubRepositories.length} loaded repositories.`;
@@ -255,11 +258,11 @@ async function loadGithubRepositories() {
   githubRetry.disabled = true;
   githubLanguage.disabled = true;
   githubSort.disabled = true;
+  githubSearch.disabled = true;
 
   githubStatus.textContent = "Loading GitHub repositories...";
   githubContainer.setAttribute("aria-busy", "true");
 
-  // Clear old results while refreshing.
   githubContainer.replaceChildren();
 
   const controller = new AbortController();
@@ -297,12 +300,13 @@ async function loadGithubRepositories() {
       );
     });
 
-    // Update the language filter and render the results.
     populateLanguageFilter();
     applyRepositoryControls();
 
+    // Enable all controls after loading.
     githubLanguage.disabled = false;
     githubSort.disabled = false;
+    githubSearch.disabled = false;
 
   } catch (error) {
     githubStatus.textContent =
@@ -328,11 +332,13 @@ if (
   githubRetry &&
   githubContainer &&
   githubLanguage &&
-  githubSort
+  githubSort &&
+  githubSearch
 ) {
   githubRetry.addEventListener("click", loadGithubRepositories);
   githubLanguage.addEventListener("change", applyRepositoryControls);
   githubSort.addEventListener("change", applyRepositoryControls);
+  githubSearch.addEventListener("input", applyRepositoryControls);
 
   loadGithubRepositories();
 }
