@@ -1,0 +1,318 @@
+
+/* ---------- Theme toggle ---------- */
+
+const themeToggle = document.getElementById("theme-toggle");
+
+function updateThemeButton(isDarkMode) {
+  if (isDarkMode) {
+    themeToggle.textContent = "Light mode";
+    themeToggle.setAttribute("aria-label", "Switch to light mode");
+  } else {
+    themeToggle.textContent = "Dark mode";
+    themeToggle.setAttribute("aria-label", "Switch to dark mode");
+  }
+}
+
+const savedTheme = localStorage.getItem("theme");
+
+if (savedTheme === "dark") {
+  document.body.classList.add("dark-theme");
+}
+
+updateThemeButton(savedTheme === "dark");
+
+themeToggle.addEventListener("click", function () {
+  const isDarkMode = document.body.classList.toggle("dark-theme");
+
+  localStorage.setItem("theme", isDarkMode ? "dark" : "light");
+  updateThemeButton(isDarkMode);
+});
+
+
+
+/* ---------- Contact form ---------- */
+
+const contactForm = document.getElementById("contact-form");
+const formStatus = document.getElementById("form-status");
+
+const contactFields = [
+  {
+    element: document.getElementById("name"),
+    message: "Please enter your name, not just spaces."
+  },
+  {
+    element: document.getElementById("email"),
+    message: "Please enter your email address."
+  },
+  {
+    element: document.getElementById("message"),
+    message: "Please enter a message, not just spaces."
+  }
+];
+
+// Clear errors when the visitor edits a field.
+contactFields.forEach(function (field) {
+  field.element.addEventListener("input", function () {
+    field.element.setCustomValidity("");
+    formStatus.textContent = "";
+  });
+});
+
+contactForm.addEventListener("submit", function (event) {
+  event.preventDefault();
+  formStatus.textContent = "";
+
+  // Check for empty or spaces-only values.
+  contactFields.forEach(function (field) {
+    const isBlank = field.element.value.trim() === "";
+
+    field.element.setCustomValidity(
+      isBlank ? field.message : ""
+    );
+  });
+
+  // Check the fields using browser validation.
+  if (!contactForm.reportValidity()) {
+    return;
+  }
+
+  formStatus.textContent =
+    "Your details passed validation. This demo does not send messages. " +
+    "Please use the email link above to contact me.";
+});
+
+
+
+/* ---------- Project details ---------- */
+
+document.querySelectorAll(".project-details-btn[aria-controls]").forEach(function (button) {
+  const details = document.getElementById(
+    button.getAttribute("aria-controls")
+  );
+
+  const projectName = button.dataset.project;
+
+  if (!details) {
+    return;
+  }
+
+  button.addEventListener("click", function () {
+    const showDetails = details.hidden;
+
+    details.hidden = !showDetails;
+    button.setAttribute("aria-expanded", String(showDetails));
+    button.textContent = `${showDetails ? "Hide" : "Show"} ${projectName} details`;
+  });
+});
+
+
+/* ---------- GitHub repositories ---------- */
+
+const githubStatus = document.getElementById("github-status");
+const githubRetry = document.getElementById("github-retry");
+const githubContainer = document.getElementById("github-repositories");
+const githubLanguage = document.getElementById("github-language");
+const githubSort = document.getElementById("github-sort");
+
+// Store repositories for filtering and sorting.
+let githubRepositories = [];
+
+function renderRepositories(repositories) {
+  const fragment = document.createDocumentFragment();
+
+  repositories.forEach(function (repository) {
+    const card = document.createElement("article");
+    card.className = "project-card";
+
+    const content = document.createElement("div");
+    content.className = "project-content";
+
+    const heading = document.createElement("h3");
+    const link = document.createElement("a");
+
+    link.href = repository.html_url;
+    link.textContent = repository.name;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+
+    heading.append(link);
+
+    const description = document.createElement("p");
+    description.textContent =
+      repository.description || "No description provided.";
+
+    const language = document.createElement("p");
+    language.textContent =
+      "Language: " + (repository.language || "Not specified");
+
+    content.append(heading, description, language);
+    card.append(content);
+    fragment.append(card);
+  });
+
+  githubContainer.replaceChildren(fragment);
+}
+
+
+/* ---------- Language filtering ---------- */
+
+function populateLanguageFilter() {
+  const previousLanguage = githubLanguage.value;
+
+  // Collect unique languages from the fetched repositories.
+  const languages = [
+    ...new Set(
+      githubRepositories.map(function (repository) {
+        return repository.language || "Not specified";
+      })
+    )
+  ].sort(function (a, b) {
+    return a.localeCompare(b);
+  });
+
+  // Rebuild the options whenever repository data is refreshed.
+  githubLanguage.replaceChildren(new Option("All languages", ""));
+
+  languages.forEach(function (language) {
+    githubLanguage.add(new Option(language, language));
+  });
+
+  // Keep the user's selection if that language still exists.
+  if (languages.includes(previousLanguage)) {
+    githubLanguage.value = previousLanguage;
+  }
+}
+
+
+/* ---------- Repository filtering and sorting ---------- */
+
+function applyRepositoryControls() {
+  const selectedLanguage = githubLanguage.value;
+
+  const visibleRepositories = githubRepositories.filter(function (repository) {
+    const language = repository.language || "Not specified";
+
+    return selectedLanguage === "" || language === selectedLanguage;
+  });
+
+  visibleRepositories.sort(function (a, b) {
+    if (githubSort.value === "name") {
+      return a.name.localeCompare(b.name);
+    }
+
+    if (githubSort.value === "stars") {
+      const starDifference =
+        (b.stargazers_count || 0) - (a.stargazers_count || 0);
+
+      return starDifference || a.name.localeCompare(b.name);
+    }
+
+    // Default: most recently updated.
+    const dateDifference =
+      (Date.parse(b.updated_at) || 0) -
+      (Date.parse(a.updated_at) || 0);
+
+    return dateDifference || a.name.localeCompare(b.name);
+  });
+
+  renderRepositories(visibleRepositories);
+
+  if (githubRepositories.length === 0) {
+    githubStatus.textContent = "No public repositories found.";
+  } else if (visibleRepositories.length === 0) {
+    githubStatus.textContent = "No repositories match this language.";
+  } else {
+    githubStatus.textContent =
+      `Showing ${visibleRepositories.length} of ${githubRepositories.length} loaded repositories.`;
+  }
+}
+
+
+/* ---------- GitHub API integration ---------- */
+
+async function loadGithubRepositories() {
+  githubRetry.hidden = true;
+  githubRetry.disabled = true;
+  githubLanguage.disabled = true;
+  githubSort.disabled = true;
+
+  githubStatus.textContent = "Loading GitHub repositories...";
+  githubContainer.setAttribute("aria-busy", "true");
+
+  // Clear old results while refreshing.
+  githubContainer.replaceChildren();
+
+  const controller = new AbortController();
+
+  const timeoutId = setTimeout(function () {
+    controller.abort();
+  }, 10000);
+
+  try {
+    const response = await fetch(
+      "https://api.github.com/users/baderbbh/repos?per_page=100&sort=updated&direction=desc",
+      {
+        headers: {
+          Accept: "application/vnd.github+json"
+        },
+        signal: controller.signal
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("GitHub request failed: " + response.status);
+    }
+
+    const data = await response.json();
+
+    if (!Array.isArray(data)) {
+      throw new Error("Unexpected GitHub response.");
+    }
+
+    githubRepositories = data.filter(function (repository) {
+      return (
+        repository &&
+        typeof repository.name === "string" &&
+        typeof repository.html_url === "string"
+      );
+    });
+
+    // Update the language filter and render the results.
+    populateLanguageFilter();
+    applyRepositoryControls();
+
+    githubLanguage.disabled = false;
+    githubSort.disabled = false;
+
+  } catch (error) {
+    githubStatus.textContent =
+      error.name === "AbortError"
+        ? "GitHub is taking too long to respond. Please try again."
+        : "Unable to load GitHub repositories. Please try again.";
+
+    githubRetry.hidden = false;
+    console.error("Could not load GitHub repositories:", error);
+
+  } finally {
+    clearTimeout(timeoutId);
+    githubRetry.disabled = false;
+    githubContainer.setAttribute("aria-busy", "false");
+  }
+}
+
+
+/* ---------- Initialize GitHub section ---------- */
+
+if (
+  githubStatus &&
+  githubRetry &&
+  githubContainer &&
+  githubLanguage &&
+  githubSort
+) {
+  githubRetry.addEventListener("click", loadGithubRepositories);
+  githubLanguage.addEventListener("change", applyRepositoryControls);
+  githubSort.addEventListener("change", applyRepositoryControls);
+
+  loadGithubRepositories();
+}
