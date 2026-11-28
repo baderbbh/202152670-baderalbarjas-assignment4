@@ -1,32 +1,52 @@
 
+
 /* ---------- Theme toggle ---------- */
 
 const themeToggle = document.getElementById("theme-toggle");
 
 function updateThemeButton(isDarkMode) {
-  if (isDarkMode) {
-    themeToggle.textContent = "Light mode";
-    themeToggle.setAttribute("aria-label", "Switch to light mode");
-  } else {
-    themeToggle.textContent = "Dark mode";
-    themeToggle.setAttribute("aria-label", "Switch to dark mode");
+  if (!themeToggle) {
+    return;
   }
+
+  themeToggle.textContent = isDarkMode ? "Light mode" : "Dark mode";
+
+  themeToggle.setAttribute(
+    "aria-label",
+    isDarkMode ? "Switch to light mode" : "Switch to dark mode"
+  );
+
 }
 
-const savedTheme = localStorage.getItem("theme");
+// Read the saved theme if browser storage is available.
+let savedTheme = null;
 
-if (savedTheme === "dark") {
-  document.body.classList.add("dark-theme");
+try {
+  savedTheme = localStorage.getItem("theme");
+} catch (error) {
+  console.warn("Theme preference could not be read.", error);
 }
 
-updateThemeButton(savedTheme === "dark");
+const initialDarkMode = savedTheme === "dark";
 
-themeToggle.addEventListener("click", function () {
-  const isDarkMode = document.body.classList.toggle("dark-theme");
+document.body.classList.toggle("dark-theme", initialDarkMode);
+updateThemeButton(initialDarkMode);
 
-  localStorage.setItem("theme", isDarkMode ? "dark" : "light");
-  updateThemeButton(isDarkMode);
-});
+// Allow theme switching even if saving the preference fails.
+if (themeToggle) {
+  themeToggle.addEventListener("click", function () {
+    const isDarkMode = document.body.classList.toggle("dark-theme");
+
+    updateThemeButton(isDarkMode);
+
+    try {
+      localStorage.setItem("theme", isDarkMode ? "dark" : "light");
+    } catch (error) {
+      console.warn("Theme preference could not be saved.", error);
+    }
+  });
+}
+
 
 
 
